@@ -1,109 +1,213 @@
 @import "tailwindcss";
+@import "./styles/design-tokens.css";
 
-@layer base {
-  html, body {
-    height: 100%;
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    background-color: #0F0B1E;
-    color: #F3F4F6;
-    font-family: 'Inter', sans-serif;
-  }
-
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-  }
+html, body, #root {
+  height: 100%;
+  margin: 0;
 }
 
-/* Cosmic Grid & Ambient Background matching screenshot exactly */
-.cosmic-bg {
-  background-color: #0F0B1E;
-  background-image: 
-    radial-gradient(circle at 50% 35%, rgba(88, 28, 135, 0.25) 0%, transparent 70%),
-    radial-gradient(circle at 85% 85%, rgba(6, 182, 212, 0.08) 0%, transparent 50%),
-    radial-gradient(circle at 15% 75%, rgba(255, 184, 0, 0.06) 0%, transparent 40%),
-    radial-gradient(rgba(255, 255, 255, 0.06) 1.2px, transparent 1.2px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
+html {
+  font-size: 16px;
 }
 
-/* Cosmic Oversized Decorative Watermark Numerals */
-.bg-numeral-360 {
+body {
+  background: var(--bg-cosmic);
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  color: var(--color-text-light);
+  overflow: hidden;
+  font-family: Nunito, Inter, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+}
+
+.app-container {
+  background: var(--bg-cosmic);
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  font-family: Nunito, sans-serif;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+
+.app-container::before {
+  content: "";
+  background: var(--bg-cosmic-overlay);
+  pointer-events: none;
+  z-index: 1;
   position: absolute;
-  font-family: 'Outfit', sans-serif;
+  inset: 0;
+}
+
+main.app-main {
+  padding-top: var(--header-h, 56px);
+}
+
+.story-card-container,
+.sim-card,
+.reflect-card {
+  max-height: calc(100dvh - var(--header-h, 56px) - 16px);
+}
+
+.text-main-heading {
+  font-family: "Fredoka One", Nunito, sans-serif;
+  font-size: var(--fs-main-heading);
+  color: var(--color-text-light);
+  margin: 0;
   font-weight: 900;
-  font-size: 28vw;
-  color: rgba(255, 255, 255, 0.02);
-  user-select: none;
+  line-height: 1.15;
+}
+
+.text-section-heading {
+  font-family: "Fredoka One", Nunito, sans-serif;
+  font-size: var(--fs-section-heading);
+  color: var(--color-text-light);
+  margin: 0;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.text-number {
+  font-family: "Fredoka One", Nunito, sans-serif;
+  font-size: var(--fs-important-numbers);
+  color: var(--color-gold);
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+}
+
+.phase-band {
+  width: 90px;
+  height: 6px;
+  margin: 0 auto 8px auto;
+  border-radius: 9999px;
+}
+
+.phase-band--wonder { background-color: var(--color-wonder); box-shadow: 0 0 16px var(--color-wonder); }
+.phase-band--story { background-color: var(--color-story); box-shadow: 0 0 16px var(--color-story); }
+.phase-band--simulate { background-color: var(--color-simulate); box-shadow: 0 0 16px var(--color-simulate); }
+.phase-band--play { background-color: var(--color-play); box-shadow: 0 0 16px var(--color-play); }
+.phase-band--reflect { background-color: var(--color-reflect); box-shadow: 0 0 16px var(--color-reflect); }
+
+.glass-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.btn-gold {
+  color: #0c0424;
+  font-family: "Fredoka One", Nunito, sans-serif;
+  font-weight: 900;
+  cursor: pointer;
+  background: linear-gradient(135deg, #fde047 0%, #facc15 50%, #eab308 100%);
+  border: none;
+  border-radius: 50px;
+  padding: 10px 28px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  box-shadow: 0 6px 20px rgba(250, 204, 21, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-gold:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 10px 28px rgba(250, 204, 21, 0.55);
+}
+
+.btn-gold:active:not(:disabled) {
+  transform: translateY(0) scale(1);
+}
+
+.btn-secondary {
+  color: #ffffff;
+  font-family: "Fredoka One", Nunito, sans-serif;
+  font-weight: 900;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50px;
+  padding: 10px 24px;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.35);
+  transform: translateY(-2px);
+}
+
+.floating-bg-container {
   pointer-events: none;
   z-index: 0;
-  line-height: 1;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
 }
 
-/* Custom Scrollbar for inner panes like World Map list */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(19, 14, 38, 0.6);
-  border-radius: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(139, 92, 246, 0.4);
-  border-radius: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 184, 0, 0.6);
+.floating-bg-item {
+  color: rgba(255, 255, 255, 0.06);
+  user-select: none;
+  font-family: "Fredoka One", monospace;
+  font-weight: 700;
+  animation: 22s ease-in-out infinite floatSlow;
+  position: absolute;
 }
 
-/* Glassmorphism Cards matching screenshot */
-.cosmic-card {
-  background: rgba(19, 14, 38, 0.9);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(59, 45, 107, 0.6);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-24px) rotate(6deg); }
 }
 
-/* Gold CTA Button styling */
-.btn-gold {
-  background: linear-gradient(135deg, #FFB800 0%, #F59E0B 100%);
-  color: #0F0B1E;
-  font-family: 'Outfit', sans-serif;
-  font-weight: 800;
-  box-shadow: 0 4px 20px rgba(255, 184, 0, 0.4);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.btn-gold:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 25px rgba(255, 184, 0, 0.6);
-}
-.btn-gold:active {
-  transform: translateY(1px);
+@keyframes fadeInUp {
+  0% { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
-/* Glow Shadows */
+.fade-in-up {
+  animation: fadeInUp 0.35s ease-out both;
+}
+
+.font-display {
+  font-family: "Fredoka One", Nunito, sans-serif;
+}
+
 .shadow-glow-gold {
-  box-shadow: 0 0 20px rgba(255, 184, 0, 0.4);
+  box-shadow: 0 0 20px rgba(250, 204, 21, 0.4);
 }
 .shadow-glow-green {
   box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
 }
-.shadow-glow-purple {
-  box-shadow: 0 0 20px rgba(139, 92, 246, 0.3);
-}
 
-/* High Contrast Fluid Typography Utilities */
-.text-fluid-h1 {
-  font-size: clamp(1.75rem, 3.5vw, 3rem);
-  line-height: 1.15;
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
-.text-fluid-h2 {
-  font-size: clamp(1.35rem, 2.5vw, 2.25rem);
-  line-height: 1.2;
+::-webkit-scrollbar-track {
+  background: rgba(15, 7, 36, 0.4);
+  border-radius: 9999px;
 }
-.text-fluid-body {
-  font-size: clamp(0.95rem, 1.4vw, 1.25rem);
-  line-height: 1.5;
+::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.4);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(250, 204, 21, 0.75);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 85, 247, 0.4) rgba(15, 7, 36, 0.4);
 }

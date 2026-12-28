@@ -1,20 +1,15 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import useAppStore from './store/useAppStore';
 import TopNav from './components/TopNav';
 import HomeScreen from './stages/HomeScreen';
 import WonderStage from './stages/WonderStage';
 import StoryStage from './stages/StoryStage';
 import SimulateStage from './stages/SimulateStage';
-import PracticeStage from './stages/PracticeStage';
-import ReflectStage from './stages/ReflectStage';
+import PlayStage from './stages/PlayStage';
+import ReflectStage, { CelebrationScreen } from './stages/ReflectStage';
 
 export function App() {
-  const { currentStage, resetWorldsProgress } = useAppStore();
-
-  useEffect(() => {
-    // Reset all user progress whenever module mounts/loads
-    resetWorldsProgress();
-  }, []);
+  const { currentStage } = useAppStore();
 
   const renderStage = () => {
     switch (currentStage) {
@@ -26,22 +21,25 @@ export function App() {
         return <StoryStage />;
       case 'simulate':
         return <SimulateStage />;
+      case 'play':
       case 'practice':
-        return <PracticeStage />;
+        return <PlayStage />;
       case 'reflect':
         return <ReflectStage />;
+      case 'celebration':
+        return <CelebrationScreen />;
       default:
         return <HomeScreen />;
     }
   };
 
-  return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col cosmic-bg text-slate-100 select-none">
-      {/* Fixed Top Navigation Bar (Hidden on Intro / Home stage) */}
-      {currentStage !== 'home' && <TopNav />}
+  const showTopNav = currentStage !== 'home' && currentStage !== 'celebration';
 
-      {/* Main Viewport Active Stage View */}
-      <main className={`flex-1 w-full overflow-hidden ${currentStage !== 'home' ? 'h-[calc(100vh-4.5rem)]' : 'h-screen'}`}>
+  return (
+    <div className="app-container h-full w-full flex flex-col relative overflow-hidden text-slate-100 select-none">
+      {showTopNav && <TopNav />}
+
+      <main className={`${showTopNav ? 'app-main' : ''} flex-1 flex flex-col min-h-0 w-full overflow-hidden relative z-10`}>
         {renderStage()}
       </main>
     </div>

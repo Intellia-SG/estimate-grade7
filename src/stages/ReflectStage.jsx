@@ -1,261 +1,351 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import confetti from 'canvas-confetti';
 import useAppStore from '../store/useAppStore';
+import { FloatingSymbols } from '../components/FloatingSymbols';
+import { worldsData } from '../data/worlds';
+import { BADGES } from '../utils/badgeEngine';
 import { narrationScript } from '../data/narration';
 import soundEngine from '../utils/audio';
-import { Star, Check, Globe, RotateCcw } from 'lucide-react';
+
+const RECAP_QUESTIONS = [
+  {
+    id: 'recap-1',
+    prompt: 'Why must an estimate follow rounding or compatible-number rules instead of any random guess?',
+    options: [
+      { text: 'Rules keep the estimate close to the true value so big calculation errors stand out right away.', correct: true },
+      { text: 'Random guesses are illegal in Grade 7 calculators.', correct: false },
+      { text: 'Estimates must always end in the digit 5.', correct: false },
+      { text: 'Rounding always gives the exact final answer.', correct: false },
+    ],
+    explanation: 'A disciplined estimate stays near the real value, acting as a safety net that catches missing zeros or double-scanned items.',
+  },
+  {
+    id: 'recap-2',
+    prompt: 'Your rounded estimate for a trip is 900 km, and your calculation gives 1,908 km. What does the Reasonableness Gauge tell you?',
+    options: [
+      { text: 'Too High — stop and recheck your addition or place values for a mistake.', correct: true },
+      { text: 'Reasonable — any number starting with 9 or 19 is close enough.', correct: false },
+      { text: 'Too Low — you need to multiply by 2.', correct: false },
+      { text: 'Skip verification because calculators never have typos.', correct: false },
+    ],
+    explanation: '1,908 is more than double 900 — a gap that huge signals an error (like an extra carried 1 in the thousands place).',
+  },
+  {
+    id: 'recap-3',
+    prompt: 'Under standard Grade 7 rounding to the nearest ten, how do 45 and 65 round?',
+    options: [
+      { text: '5 or more rounds UP: 45 rounds to 50 and 65 rounds to 70.', correct: true },
+      { text: 'Both round down to 40 and 60.', correct: false },
+      { text: '45 rounds down to 40, while 65 rounds up to 70.', correct: false },
+      { text: 'Neither number can be rounded.', correct: false },
+    ],
+    explanation: 'When the units digit is 5 or greater, round UP to the next ten: 45 → 50 and 65 → 70.',
+  },
+];
 
 export const ReflectStage = () => {
-  const { progress, setStage } = useAppStore();
-  const [selectedTopic, setSelectedTopic] = useState(0);
+  const { progress, audioEnabled, completeJourney } = useAppStore();
+  const [recapIdx, setRecapIdx] = useState(0);
+  const [recapAnswers, setRecapAnswers] = useState({});
+  const [recapCompleted, setRecapCompleted] = useState(false);
+  const [reflectionText, setReflectionText] = useState('');
+  const [recapFeedback, setRecapFeedback] = useState(null);
 
-  const topics = [
-    {
-      id: 1,
-      title: 'Topic 1 🔑',
-      question: 'Tell me four strategies you can use to estimate an answer!',
-      answer: 'Rounding, front-end estimation, compatible numbers, and clustering. Every strategy turns a tricky number into a friendly one first!',
-    },
-    {
-      id: 2,
-      title: 'Topic 2',
-      question: 'What is the golden rule for verifying an exact answer?',
-      answer: 'Compare your exact answer to your estimate. If they are close, your answer is reasonable. If they are far apart, recheck your work!',
-    },
-    {
-      id: 3,
-      title: 'Topic 3',
-      question: 'How do you estimate a sum using rounding?',
-      answer: 'Round each number to the nearest ten or hundred, then add the friendly numbers together!',
-    },
-    {
-      id: 4,
-      title: 'Topic 4',
-      question: 'What should you do if your exact answer is very different from your estimate?',
-      answer: 'Go back and check your calculation for a mistake, because a big gap usually means an error was made.',
-    },
-    {
-      id: 5,
-      title: 'Topic 5',
-      question: 'Where can you use estimation in real life?',
-      answer: 'Shopping bills, restaurant tips, road trip distances, recipe scaling, and building material orders!',
-    },
-    {
-      id: 6,
-      title: 'Topic 6',
-      question: 'Why is front-end estimation useful for very large numbers?',
-      answer: 'It only uses the leading digit, so it gives a fast, friendly estimate before you calculate the exact answer!',
-    },
-  ];
-
-  const currentTopic = topics[selectedTopic];
+  const minLength = 10;
+  const currentRecapQ = RECAP_QUESTIONS[recapIdx];
 
   useEffect(() => {
-    soundEngine.playText(narrationScript.reflect_intro);
+    if (audioEnabled) {
+      soundEngine.playText(narrationScript.reflect_intro);
+    }
     return () => soundEngine.stop();
-  }, []);
+  }, [audioEnabled]);
 
-  const handleTopicClick = (index) => {
-    setSelectedTopic(index);
-    const qKey = `reflect_q${index + 1}`;
-    const aKey = `reflect_a${index + 1}`;
-    const qText = narrationScript[qKey];
-    const aText = narrationScript[aKey];
-    soundEngine.playText(qText);
-    soundEngine.enqueue(aText);
+  const handleRecapSelect = (opt) => {
+    soundEngine.playClickSound();
+    setRecapAnswers((prev) => ({ ...prev, [currentRecapQ.id]: opt.text }));
+    if (opt.correct) {
+      soundEngine.playCorrectChime();
+      setRecapFeedback({ status: 'correct', text: currentRecapQ.explanation });
+      if (audioEnabled) soundEngine.playText(narrationScript.correct_cheer);
+    } else {
+      setRecapFeedback({ status: 'wrong', text: `Review the rule: ${currentRecapQ.explanation}` });
+      if (audioEnabled) soundEngine.playText(narrationScript.incorrect_try_again);
+    }
   };
 
-  // 10 Worlds Icon Map
-  const worldIcons = ['🎯', '🔢', '✖️', '➗', '📏', '⚡', '💯', '🧩', '🧮', '🏆'];
+  const handleNextRecap = () => {
+    soundEngine.playClickSound();
+    setRecapFeedback(null);
+    if (recapIdx < RECAP_QUESTIONS.length - 1) {
+      setRecapIdx((i) => i + 1);
+    } else {
+      setRecapCompleted(true);
+    }
+  };
+
+  const handleSubmit = () => {
+    soundEngine.playClickSound();
+    if (audioEnabled) {
+      soundEngine.playText(narrationScript.mission_complete);
+    }
+    try {
+      confetti({ particleCount: 140, spread: 80, origin: { y: 0.6 } });
+    } catch {}
+    completeJourney();
+  };
+
+  const charCount = reflectionText.trim().length;
+  const unlockedBadgeObjs = BADGES.filter((b) => progress.badges.includes(b.id));
 
   return (
-    <div className="relative w-full h-full flex flex-col justify-between items-center p-3 md:p-5 cosmic-bg overflow-hidden select-none">
-      
-      {/* Centered Main Workspace Grid matching SS with Scaled Grade 3 Typography & Icons */}
-      <div className="my-auto w-full max-w-5xl grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-8 items-center">
-        
-        {/* Left Column: Your Performance & Badges & Mascot CTA */}
-        <div className="flex flex-col items-center text-center space-y-3.5">
-          
-          {/* Header Title (Enlarged) */}
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-amber-400 font-display">
-            Your Performance!
-          </h1>
+    <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-3 sm:p-5 relative overflow-hidden select-none z-10">
+      <FloatingSymbols />
 
-          {/* 3 Performance Stat Cards Row (Enlarged Icons & Numbers) */}
-          <div className="grid grid-cols-3 gap-2.5 md:gap-3.5 w-full max-w-md">
-            
-            {/* Card 1: Total Stars */}
-            <div className="bg-[#130E26]/90 border border-purple-800/60 p-3.5 rounded-2xl flex flex-col items-center justify-center text-center shadow-lg">
-              <span className="text-3xl md:text-4xl">⭐</span>
-              <span className="text-3xl md:text-4xl font-black text-amber-400 my-1">
-                {progress.totalStars || 0}
-              </span>
-              <span className="text-xs md:text-sm font-black text-purple-300 uppercase tracking-wider">
-                TOTAL STARS
-              </span>
-            </div>
+      <div className="w-full max-w-4xl max-h-[calc(100dvh-var(--header-h,56px)-16px)] reflect-card bg-[#160b38]/95 border-2 border-purple-400/40 rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-md flex flex-col items-center fade-in-up z-20 my-auto overflow-y-auto">
+        <div className="w-24 h-1.5 bg-purple-400 rounded-full mb-2 shadow-[0_0_18px_rgba(168,85,247,0.85)] shrink-0" />
 
-            {/* Card 2: Correct Answers */}
-            <div className="bg-[#130E26]/90 border border-purple-800/60 p-3.5 rounded-2xl flex flex-col items-center justify-center text-center shadow-lg">
-              <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center">
-                <Check className="w-6 h-6 stroke-[3.5]" />
-              </div>
-              <span className="text-3xl md:text-4xl font-black text-emerald-400 my-1">
-                {Object.keys(progress.worldStars || {}).length * 8}
+        <button
+          onClick={() => soundEngine.playText(narrationScript.reflect_intro)}
+          className="font-display font-black text-2xl sm:text-3xl text-white mb-3 flex items-center gap-2.5 shrink-0 cursor-pointer hover:text-amber-300 transition"
+          title="Replay Alice narration"
+        >
+          <span className="text-3xl">🏆</span>
+          <span>Estimation Debrief &amp; Scorecard</span>
+          <span className="text-sm">🔊</span>
+        </button>
+
+        {/* PART 1: 3-QUESTION CONCEPTUAL RECAP */}
+        {!recapCompleted && currentRecapQ && (
+          <div className="w-full bg-[#1e1044]/95 border-2 border-purple-400/40 rounded-2xl p-4 sm:p-5 flex flex-col items-center gap-3.5 mb-2 shrink-0 fade-in-up">
+            <div className="w-full flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs sm:text-sm font-bold text-amber-300 uppercase tracking-wider">
+                📝 Conceptual Debrief Quiz (Question {recapIdx + 1} of {RECAP_QUESTIONS.length})
               </span>
-              <span className="text-xs md:text-sm font-black text-purple-300 uppercase tracking-wider leading-tight">
-                CORRECT ANSWERS
+              <span className="text-xs sm:text-sm text-slate-300 font-bold">
+                Rounding · Verification · Reasonableness
               </span>
             </div>
 
-            {/* Card 3: Worlds Done */}
-            <div className="bg-[#130E26]/90 border border-purple-800/60 p-3.5 rounded-2xl flex flex-col items-center justify-center text-center shadow-lg">
-              <span className="text-3xl md:text-4xl">🌍</span>
-              <span className="text-3xl md:text-4xl font-black text-cyan-400 my-1">
-                {Object.keys(progress.worldStars || {}).length}/10
-              </span>
-              <span className="text-xs md:text-sm font-black text-purple-300 uppercase tracking-wider leading-tight">
-                WORLDS DONE
-              </span>
-            </div>
+            <p className="font-display font-black text-lg sm:text-xl text-white text-center leading-snug">
+              {currentRecapQ.prompt}
+            </p>
 
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+              {currentRecapQ.options.map((opt, oi) => {
+                const isSelected = recapAnswers[currentRecapQ.id] === opt.text;
+                const showResult = isSelected && recapFeedback;
 
-          {/* Badges Earned Section */}
-          <div className="w-full max-w-md space-y-2 pt-1">
-            <h3 className="text-lg md:text-xl font-black text-white">
-              Badges Earned
-            </h3>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-[#1A1333] border border-purple-800/60 p-3.5 rounded-2xl flex flex-col items-center justify-center gap-1 shadow-md">
-                <span className="text-3xl text-amber-400">⭐</span>
-                <span className="text-sm md:text-base font-black text-purple-200">
-                  Badge Unlocked
-                </span>
-              </div>
-              <div className="bg-[#1A1333] border border-purple-800/60 p-3.5 rounded-2xl flex flex-col items-center justify-center gap-1 shadow-md">
-                <span className="text-3xl text-amber-400">⭐</span>
-                <span className="text-sm md:text-base font-black text-purple-200">
-                  Badge Unlocked
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Mascot Speech Bubble Row */}
-          <div className="flex items-center gap-3 pt-2 max-w-md w-full">
-            <button
-              onClick={() => soundEngine.playText(narrationScript.reflect_intro)}
-              className="w-12 h-12 rounded-full bg-blue-600 border border-blue-400 flex items-center justify-center text-white text-2xl shrink-0 shadow-lg cursor-pointer hover:scale-105 transition-transform"
-              title="Listen reflection intro"
-            >
-              🤖
-            </button>
-            <div className="bg-white text-slate-900 font-extrabold text-sm md:text-base px-4 py-3 rounded-2xl shadow-md text-left flex items-center gap-1.5 flex-1">
-              <span>Amazing work! Let's reflect a little!</span>
-              <span>📋</span>
-            </div>
-          </div>
-
-          {/* Begin New Journey CTA Button */}
-          <div className="pt-2">
-            <button
-              onClick={() => setStage('home')}
-              className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-10 py-3.5 rounded-full text-lg md:text-xl shadow-[0_0_25px_rgba(255,184,0,0.6)] cursor-pointer font-display transition-transform hover:scale-105"
-            >
-              Begin New Journey
-            </button>
-          </div>
-
-        </div>
-
-        {/* Right Column: World Progress Grid & Time to Reflect Card */}
-        <div className="flex flex-col space-y-3.5">
-          
-          {/* World Progress Box (2x5 Grid) */}
-          <div className="bg-[#130E26]/90 border border-purple-800/60 p-4 md:p-5 rounded-3xl space-y-2.5 shadow-xl">
-            <h2 className="text-xl md:text-2xl font-black text-white text-center font-display">
-              World Progress
-            </h2>
-
-            {/* 10 Worlds Grid (5 columns x 2 rows with enlarged icons & stars) */}
-            <div className="grid grid-cols-5 gap-2 md:gap-3">
-              {worldIcons.map((icon, idx) => {
-                const worldId = idx + 1;
-                const stars = progress.worldStars[worldId] || 0;
-                const isUnlocked = progress.unlockedWorlds.includes(worldId);
-
-                return (
-                  <div
-                    key={idx}
-                    className={`p-3 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-all ${
-                      isUnlocked
-                        ? 'bg-[#1A1333] border-purple-700/60 text-white'
-                        : 'bg-[#140F2A]/60 border-purple-900/40 opacity-50'
-                    }`}
-                  >
-                    <span className="text-2xl md:text-3xl">{icon}</span>
-                    <div className="flex items-center gap-0.5">
-                      {[1, 2, 3].map((starNum) => (
-                        <Star
-                          key={starNum}
-                          className={`w-3.5 h-3.5 ${
-                            starNum <= stars
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'text-purple-900/60'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Time to Reflect! Card */}
-          <div className="bg-[#130E26]/90 border border-purple-800/60 p-4 md:p-5 rounded-3xl space-y-3 shadow-xl">
-            <h2 className="text-2xl md:text-3xl font-black text-amber-400 text-center font-display">
-              Time to Reflect!
-            </h2>
-
-            {/* 6 Topic Pills */}
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {topics.map((t, idx) => {
-                const isSelected = selectedTopic === idx;
                 return (
                   <button
-                    key={t.id}
-                    onClick={() => handleTopicClick(idx)}
-                    className={`px-5 py-2 rounded-full text-sm md:text-base font-black transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-amber-400 text-slate-950 shadow-glow-gold'
-                        : 'bg-[#1A1333] text-purple-300 hover:text-white border border-purple-800/60'
+                    key={oi}
+                    onClick={() => handleRecapSelect(opt)}
+                    className={`p-3.5 rounded-xl border-2 font-display text-sm sm:text-base text-left transition cursor-pointer flex items-center justify-between ${
+                      showResult
+                        ? opt.correct
+                          ? 'border-emerald-400 bg-emerald-950/80 text-white'
+                          : 'border-rose-400 bg-rose-950/80 text-white'
+                        : isSelected
+                        ? 'border-amber-400 bg-[#32175c] text-white'
+                        : 'border-white/15 bg-white/5 text-slate-200 hover:border-cyan-400'
                     }`}
                   >
-                    {t.title}
+                    <span className="flex-1 font-bold">{opt.text}</span>
+                    <span className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-xs font-mono ml-2 shrink-0">
+                      {String.fromCharCode(65 + oi)}
+                    </span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Selected Question */}
-            <h3 className="text-base md:text-lg lg:text-xl font-black text-white text-center leading-snug px-2">
-              {currentTopic.question}
-            </h3>
-
-            {/* Answer Card */}
-            <div className="bg-[#0F0B1E] border border-purple-800/60 p-4 md:p-5 rounded-2xl text-purple-100 text-sm md:text-base font-extrabold leading-relaxed shadow-inner">
-              {currentTopic.answer}
-            </div>
+            {recapFeedback && (
+              <div className="w-full flex flex-wrap items-center justify-between mt-1 gap-2">
+                <span
+                  className={`text-sm font-extrabold flex-1 text-left ${
+                    recapFeedback.status === 'correct' ? 'text-emerald-300' : 'text-rose-300'
+                  }`}
+                >
+                  {recapFeedback.text}
+                </span>
+                <button
+                  onClick={handleNextRecap}
+                  className="btn-gold text-sm font-black py-2 px-6 rounded-full shrink-0 cursor-pointer shadow-lg hover:scale-105 transition"
+                >
+                  {recapIdx < RECAP_QUESTIONS.length - 1 ? 'Next Question →' : 'View Final Scorecard ✓'}
+                </button>
+              </div>
+            )}
           </div>
+        )}
 
-        </div>
+        {/* PART 2: SCORECARD & REFLECTION */}
+        {recapCompleted && (
+          <div className="w-full flex flex-col items-center fade-in-up space-y-3">
+            {/* Top 4 Real Score Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full">
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl">✨</span>
+                <span className="font-display font-black text-2xl text-amber-400">{progress.totalXP}</span>
+                <span className="text-xs font-black text-slate-200">Total XP</span>
+              </div>
 
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl">⭐</span>
+                <span className="font-display font-black text-2xl text-amber-400">{progress.totalStars} / 30</span>
+                <span className="text-xs font-black text-slate-200">Stars</span>
+              </div>
+
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl">✅</span>
+                <span className="font-display font-black text-2xl text-emerald-400">{progress.totalCorrect}</span>
+                <span className="text-xs font-black text-slate-200">Correct Answers</span>
+              </div>
+
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl">🔥</span>
+                <span className="font-display font-black text-2xl text-amber-400">{progress.bestStreak}</span>
+                <span className="text-xs font-black text-slate-200">Best Streak</span>
+              </div>
+            </div>
+
+            {/* World Results Strip */}
+            <div className="w-full flex flex-col items-center">
+              <span className="text-xs font-black text-amber-400 tracking-wider uppercase mb-1">
+                WORLD RESULTS (10 WORLDS)
+              </span>
+              <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 w-full">
+                {worldsData.map((w) => {
+                  const res = progress.worldStars[w.id];
+                  return (
+                    <div
+                      key={w.id}
+                      className="bg-[#1a0e42]/80 border border-purple-400/30 rounded-xl p-1.5 flex flex-col items-center justify-between text-center min-h-[46px]"
+                    >
+                      <span className="text-[11px] font-black text-slate-300">W{w.id}</span>
+                      <span className="text-xs font-black text-amber-400">
+                        {res != null && res > 0 ? `${res}★` : '—'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Dynamic Unlocked Badges Strip */}
+            <div className="w-full bg-[#1a0e42]/70 border border-purple-400/30 rounded-2xl p-2.5 flex flex-wrap items-center justify-center gap-2">
+              <span className="text-xs font-black text-purple-200 mr-1">
+                Badges Earned ({unlockedBadgeObjs.length}/{BADGES.length}):
+              </span>
+              {unlockedBadgeObjs.length > 0 ? (
+                unlockedBadgeObjs.map((b) => (
+                  <span
+                    key={b.id}
+                    className="inline-flex items-center gap-1 bg-amber-400/15 border border-amber-400/50 text-amber-200 px-2.5 py-0.5 rounded-full text-xs font-black"
+                  >
+                    <span>{b.icon}</span>
+                    <span>{b.name}</span>
+                  </span>
+                ))
+              ) : (
+                <span className="text-xs text-slate-400 font-bold">
+                  Play worlds or finish all 3 labs to unlock badges!
+                </span>
+              )}
+            </div>
+
+            {/* Reflection Textarea to Robo */}
+            <div className="w-full flex items-start gap-3">
+              <div className="w-12 h-12 rounded-full bg-[#1e0e4a] border-2 border-amber-400 flex items-center justify-center text-2xl shadow-lg shrink-0 mt-1">
+                🤖
+              </div>
+
+              <div className="flex-1 flex flex-col text-left">
+                <h3 className="font-display font-black text-sm sm:text-base text-white mb-1 leading-tight">
+                  Explain to Robo: How does estimating before solving protect you from real-world math mistakes?
+                </h3>
+
+                <div className="w-full bg-[#0e0626] border-2 border-purple-400/40 rounded-2xl p-2.5 flex flex-col shadow-inner">
+                  <textarea
+                    rows="2"
+                    value={reflectionText}
+                    onChange={(e) => setReflectionText(e.target.value)}
+                    placeholder="Dear Robo, estimating first helps me spot errors because..."
+                    className="w-full bg-transparent text-sm sm:text-base font-bold text-white placeholder-slate-400 outline-none resize-none font-sans"
+                  />
+                  <div className="text-xs font-black text-slate-300 text-right mt-0.5">
+                    {charCount} / {minLength} min characters
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button
+              disabled={charCount < minLength}
+              onClick={handleSubmit}
+              className="btn-gold font-display font-black text-base px-8 py-2.5 rounded-full shadow-[0_0_25px_rgba(250,204,21,0.65)] hover:scale-105 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Complete Estimation Mission! 🎖️
+            </button>
+          </div>
+        )}
       </div>
-
     </div>
   );
 };
+
+export function CelebrationScreen() {
+  const { progress, audioEnabled, resetWorldsProgress } = useAppStore();
+
+  useEffect(() => {
+    try {
+      confetti({ particleCount: 160, spread: 90, origin: { y: 0.5 } });
+    } catch {}
+    if (audioEnabled) {
+      soundEngine.playText(narrationScript.mission_complete);
+    }
+    return () => soundEngine.stop();
+  }, [audioEnabled]);
+
+  return (
+    <div className="w-screen h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden select-none z-20 bg-[#0c0424]">
+      <FloatingSymbols />
+
+      <div className="w-full max-w-md glass-card flex flex-col items-center text-center fade-in-up z-30 my-auto py-6 px-6 border-2 border-amber-400/50 rounded-3xl bg-[#160a36]/95 shadow-2xl">
+        <span className="text-6xl mb-2 animate-bounce">🎖️🤖</span>
+
+        <div className="bg-[#1c0d38] border border-amber-400/40 text-amber-300 text-xs font-bold px-4 py-1 rounded-full mb-2">
+          Grade 7 Math: Estimate &amp; Verify Mastered!
+        </div>
+
+        <h1 className="font-display font-black text-2xl sm:text-3xl text-white mb-2">
+          Chief Answer Verifier!
+        </h1>
+
+        <p className="text-slate-300 text-xs sm:text-sm mb-4 leading-relaxed font-extrabold">
+          Congratulations! You mastered rounding, compatible numbers, reasonableness verification, and real-world budget estimation!
+        </p>
+
+        <div className="grid grid-cols-2 gap-3 w-full mb-5">
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2.5 text-center">
+            <span className="text-xs text-slate-400 font-bold block">TOTAL XP</span>
+            <span className="font-display font-black text-2xl text-amber-300">{progress.totalXP}</span>
+          </div>
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2.5 text-center">
+            <span className="text-xs text-slate-400 font-bold block">TOTAL STARS</span>
+            <span className="font-display font-black text-2xl text-amber-300">{progress.totalStars} / 30</span>
+          </div>
+        </div>
+
+        <button
+          onClick={resetWorldsProgress}
+          className="btn-gold font-display font-black text-base py-3 px-8 rounded-full shadow-xl hover:scale-105 transition cursor-pointer"
+        >
+          Start New Quest 🚀
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default ReflectStage;

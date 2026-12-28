@@ -1,79 +1,87 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const ELEVENLABS_API_KEY = "sk_1477a0b0a31e89b834b1e17ca4468c02a6e8bf554f621c5a";
-const VOICE_ID = "Xb7hH8MSUJpSbSDYk0k2";
+const API_KEYS = [
+  process.env.VITE_ELEVENLABS_API_KEY,
+  'sk_6e97c38c0116892c6308d73e4e92636009018a0a414d459e',
+  'sk_1477a0b0a31e89b834b1e17ca4468c02a6e8bf554f621c5a',
+].filter(Boolean);
+
+const VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2'; // Alice
 
 function sanitizePhonetics(text) {
-  if (!text) return "";
+  if (!text) return '';
   return text
-    .replace(/≈/g, " is about ")
-    .replace(/\$(\d+(?:\.\d+)?)/g, "$1 dollars")
-    .replace(/%/g, " percent")
-    .replace(/ \+ /g, " plus ")
-    .replace(/ − /g, " minus ")
-    .replace(/ - /g, " minus ")
-    .replace(/ × /g, " times ")
-    .replace(/ ÷ /g, " divided by ")
-    .replace(/ = /g, " equals ")
-    .replace(/\s+/g, " ")
+    .replace(/≈/g, ' about ')
+    .replace(/\$(\d+(?:\.\d+)?)/g, '$1 dollars')
+    .replace(/%/g, ' percent')
+    .replace(/ \+ /g, ' plus ')
+    .replace(/ − /g, ' minus ')
+    .replace(/ - /g, ' minus ')
+    .replace(/ × /g, ' times ')
+    .replace(/ ÷ /g, ' divided by ')
+    .replace(/ = /g, ' equals ')
+    .replace(/≤/g, ' less than or equal to ')
+    .replace(/→/g, ' to ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
 const STYLE_SETTINGS = {
-  statement: { stability: 0.35, similarity_boost: 0.75, style: 0.40, use_speaker_boost: true },
-  question: { stability: 0.30, similarity_boost: 0.75, style: 0.45, use_speaker_boost: true },
-  encouragement: { stability: 0.25, similarity_boost: 0.70, style: 0.55, use_speaker_boost: true },
-  celebration: { stability: 0.20, similarity_boost: 0.65, style: 0.70, use_speaker_boost: true },
+  statement: { stability: 0.40, similarity_boost: 0.75, style: 0.35, use_speaker_boost: true },
+  question: { stability: 0.35, similarity_boost: 0.75, style: 0.40, use_speaker_boost: true },
+  encouragement: { stability: 0.30, similarity_boost: 0.70, style: 0.50, use_speaker_boost: true },
+  celebration: { stability: 0.25, similarity_boost: 0.70, style: 0.60, use_speaker_boost: true },
 };
 
 const coreScript = {
-  // Intro & Wonder Phase
-  home_intro: "Welcome to Estimate and Verify Answers! Ready to round tricky numbers into friendly ones and check if your exact answers make sense? Let's roll!",
-  wonder_prompt: "Robo estimates a shopping bill by rounding each price to the nearest dollar. Maya says: An estimate can be any number that feels close enough, it doesn't have to follow any rounding rule, so any guess works. Is that actually true? Remember, a good estimate always follows the rounding rules so it stays close to the exact answer!",
-  wonder_teaser: "What if the exact answer came out way higher than your estimate? What would that tell you?",
-
-  // Story Phase - 4 Slides
-  story_slide_1: "Slide 1: Meet the Estimation Toolkit! There are several ways to estimate. Rounding, changing a number to the nearest ten or hundred. Front-End Estimation, using the leading digit. Compatible Numbers, swapping in nearby numbers that divide or multiply easily. And Clustering, when several numbers are all close to the same value. Every strategy turns a tricky number into a friendly one first!",
-  story_slide_2: "Slide 2: The Golden Verify Rule! After you calculate an exact answer, always compare it to your estimate. If the exact answer is close to the estimate, your answer is reasonable. If it is way off, you probably made a mistake and should check your work!",
-  story_slide_3: "Slide 3: Real World Estimation Powers! Look at shopping bills, road trip distances, restaurant tips, and building material orders! Rounding each price or distance to a friendly number lets you predict the total before you calculate exactly.",
-  story_slide_4: "Slide 4: Catching the Calculation Error! Detective Time! Suppose you estimate three hundred ninety six plus five hundred twelve as about nine hundred. If your exact answer comes out to nine hundred eight, that is reasonable. But if your exact answer comes out to one thousand nine hundred eight, that is way too high, time to recheck your work!",
-
-  // Simulate Phase Stations
-  station_a_intro: "Welcome to the Rounding Lab! Drag each price tile along the number line to round it. Watch your estimated total update live and see how close it lands to the exact total!",
-  station_b_intro: "Station B: Reasonableness Gauge! Drag the needle to judge whether the exact answer is Too Low, Reasonable, or Too High compared to the estimate.",
-  station_c_intro: "Station C: Estimation Detective! Use the rounding and subtraction rule to solve for the missing budget category.",
-  station_d_intro: "Station D: Real-World Estimation Lab! Explore how estimating helps with grocery runs, road trips, party planning, and building projects!",
-
-  // Practice & Session Narrations
-  practice_welcome: "Choose your world on the map! Beat each world to unlock the next. Earn stars and XP!",
-  correct_cheer: "Awesome job! You got it right!",
-  incorrect_try_again: "Not quite. Remember, round each number first, then compare your exact answer to your estimate!",
-  out_of_hearts: "Oh no! Out of hearts! Don't worry, try again to master this world!",
-  world_complete: "Congratulations! You completed the world and earned new stars!",
-
-  // Reflect Phase Narrations
-  reflect_intro: "Your Performance! Amazing work! Let's reflect on what you learned.",
-  reflect_q1: "Tell me four strategies you can use to estimate an answer!",
-  reflect_a1: "Rounding, front-end estimation, compatible numbers, and clustering. Every strategy turns a tricky number into a friendly one first!",
-  reflect_q2: "What is the golden rule for verifying an exact answer?",
-  reflect_a2: "Compare your exact answer to your estimate. If they are close, your answer is reasonable. If they are far apart, recheck your work!",
-  reflect_q3: "How do you estimate a sum using rounding?",
-  reflect_a3: "Round each number to the nearest ten or hundred, then add the friendly numbers together!",
-  reflect_q4: "What should you do if your exact answer is very different from your estimate?",
-  reflect_a4: "Go back and check your calculation for a mistake, because a big gap usually means an error was made.",
-  reflect_a4_extra: "A big gap between the estimate and the exact answer usually means an error was made.",
-  reflect_q5: "Where can you use estimation in real life?",
-  reflect_a5: "Shopping bills, restaurant tips, road trip distances, recipe scaling, and building material orders!",
-  reflect_q6: "Why is front-end estimation useful for very large numbers?",
-  reflect_a6: "It only uses the leading digit, so it gives a fast, friendly estimate before you calculate the exact answer!"
+  home_intro:
+    'Welcome to Estimate and Verify Answers! Ready to round tricky numbers into friendly ones and check if your exact answers make sense? Let us roll!',
+  wonder_prompt:
+    'Look at this grocery checkout! Four items cost about five, eleven, eight, and fourteen dollars, yet the screen flashes ninety-two dollars and nineteen cents. Maya thinks any random guess works for an estimate. Can any guess be an estimate, or do rounding rules catch mistakes?',
+  wonder_guess_wrong:
+    'Oops! A random guess like eighty-five dollars agrees with ninety-two dollars and nineteen cents and misses the double-scan error!',
+  wonder_rule_right:
+    'Caught it! Rounding each price to five, eleven, eight, and fourteen gives thirty-eight dollars, proving ninety-two dollars and nineteen cents is way too high!',
+  story_slide_1:
+    'Section A: The Estimation Toolkit! In Grade 7, we use four fast strategies before calculating: Rounding to the nearest dollar, ten, or hundred, where five or more rounds up; Front-End Estimation using leading digits; Compatible Numbers that divide or multiply cleanly; and Clustering near a shared value. Every strategy swaps tricky numbers for friendly ones first!',
+  story_slide_2:
+    'Section B: The Golden Verify Rule! Estimation is your built-in mistake detector. Suppose you estimate three hundred ninety-six plus five hundred twelve as about nine hundred. If your exact answer is nine hundred eight, that is reasonable. But if a typo gives one thousand nine hundred eight, the Reasonableness Gauge flashes Too High, telling you to recheck your work!',
+  story_slide_3:
+    'Section C: Real-World Budgets and Tips! Real life runs on multi-step estimates. When planning a three hundred dollar class party or checking a restaurant bill, round each cost to a friendly ten or dollar first, add the known items, and subtract from your budget. For a twenty percent tip on forty-seven dollars sixty, round to fifty dollars first to get ten dollars!',
+  station_a_intro:
+    'Welcome to Station A: The Café Cart Estimator! Pick three items from the shelf, round each price to the nearest dollar, and check if the cashier register matches your estimate!',
+  sim_a_complete:
+    'Station A complete! Rounding each price first caught the checkout error before paying!',
+  station_b_intro:
+    'Welcome to Station B: The Reasonableness Gauge! Choose the friendly estimate for each real-world bill, then drag the needle to judge whether the reported answer is Too Low, Reasonable, or Too High!',
+  sim_b_complete:
+    'Station B complete! You verified real-world totals and caught calculation errors with the gauge!',
+  station_c_intro:
+    'Welcome to Station C: Party Budget and Tip Audit! Estimate the twenty percent tip, find the remaining budget from three hundred dollars, and pick a prize bundle from the table that fits!',
+  sim_c_complete:
+    'Station C complete! Your party budget is audited and stays safely under three hundred dollars!',
+  play_welcome:
+    'Choose your Play world on the map! Pick Guided Play, Independent Play, Timed Challenge, or Boss Battle to earn stars and badges!',
+  correct_cheer: 'Awesome job! You got it right!',
+  incorrect_try_again:
+    'Not quite. Remember, round each number first, then compare your exact answer to your estimate!',
+  out_of_hearts:
+    'Oh no! Out of hearts! No worries, review your rounding rules and try again!',
+  world_complete:
+    'Congratulations! You completed the world and earned new stars!',
+  reflect_intro:
+    'Estimation Debrief and Scorecard! Answer three quick recap questions, then review your stars and share your reflection with Robo!',
+  mission_complete:
+    'Congratulations! You are now a certified Grade 7 Chief Answer Verifier!',
 };
 
-async function generateAudio(text, filename, style = 'statement', retries = 3) {
+async function generateAudio(text, filename, style = 'statement') {
   const outputDir = path.join(__dirname, '../public/assets/audio');
   if (!fs.existsSync(outputDir)) {
     fs.mkdirSync(outputDir, { recursive: true });
@@ -81,147 +89,147 @@ async function generateAudio(text, filename, style = 'statement', retries = 3) {
 
   const outputPath = path.join(outputDir, filename);
   if (fs.existsSync(outputPath) && fs.statSync(outputPath).size > 1000) {
-    // Already exists and valid
     return `/assets/audio/${filename}`;
   }
 
   const cleanText = sanitizePhonetics(text);
   const voiceSettings = STYLE_SETTINGS[style] || STYLE_SETTINGS.statement;
 
-  for (let attempt = 1; attempt <= retries; attempt++) {
+  for (const key of API_KEYS) {
     try {
-      const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`, {
-        method: 'POST',
-        headers: {
-          'Accept': 'audio/mpeg',
-          'Content-Type': 'application/json',
-          'xi-api-key': ELEVENLABS_API_KEY
-        },
-        body: JSON.stringify({
-          text: cleanText,
-          model_id: "eleven_multilingual_v2",
-          voice_settings: voiceSettings
-        })
-      });
-
-      if (!response.ok) {
-        const errText = await response.text();
-        if (response.status === 429) {
-          console.warn(` Rate limited (429) on ${filename}, waiting 3s before retry (Attempt ${attempt}/${retries})...`);
-          await new Promise(res => setTimeout(res, 3000));
-          continue;
+      const response = await fetch(
+        `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`,
+        {
+          method: 'POST',
+          headers: {
+            Accept: 'audio/mpeg',
+            'Content-Type': 'application/json',
+            'xi-api-key': key,
+          },
+          body: JSON.stringify({
+            text: cleanText,
+            model_id: 'eleven_multilingual_v2',
+            voice_settings: voiceSettings,
+          }),
         }
-        throw new Error(`ElevenLabs API Error (${response.status}): ${errText}`);
-      }
+      );
 
-      const arrayBuffer = await response.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-      fs.writeFileSync(outputPath, buffer);
-      console.log(` Saved: ${filename} (${buffer.length} bytes)`);
-      return `/assets/audio/${filename}`;
+      if (response.ok) {
+        const buffer = Buffer.from(await response.arrayBuffer());
+        fs.writeFileSync(outputPath, buffer);
+        console.log(`Saved Alice audio: ${filename} (${buffer.length} bytes)`);
+        return `/assets/audio/${filename}`;
+      }
+      const errText = await response.text();
+      console.warn(`Key failed (${response.status}): ${errText.slice(0, 120)}`);
     } catch (err) {
-      if (attempt === retries) throw err;
-      console.warn(` Retry ${attempt} for ${filename} failed: ${err.message}. Retrying in 2s...`);
-      await new Promise(res => setTimeout(res, 2000));
+      console.warn(`Fetch error: ${err.message}`);
     }
   }
+  return null;
 }
 
 async function run() {
-  console.log("🎙️ Generating ALL Narration & Practice Questions Audio Files with ElevenLabs...");
-
-  // Import staticQuestionBank
+  console.log(`Generating Alice (${VOICE_ID}) audio files...`);
   const questionBankModule = await import('../src/data/questionBank.js');
   const questionBank = questionBankModule.staticQuestionBank;
 
+  // Load existing audioMap so unchanged question audio stays mapped
+  const mapFilePath = path.join(__dirname, '../src/utils/audioMap.js');
+  const existingMap = {};
+  if (fs.existsSync(mapFilePath)) {
+    try {
+      const mod = await import('../src/utils/audioMap.js');
+      Object.assign(existingMap, mod.audioMap || {});
+    } catch {}
+  }
+
   const audioMapData = {};
   const fullNarrationScript = { ...coreScript };
-
-  // Collect all tasks to generate
   const tasks = [];
 
-  // Core narrations
   Object.entries(coreScript).forEach(([key, text]) => {
+    const hash = crypto.createHash('md5').update(text).digest('hex').slice(0, 8);
     let style = 'statement';
-    if (key.includes('prompt') || key.includes('_q')) style = 'question';
+    if (key.includes('prompt')) style = 'question';
     if (key.includes('cheer') || key.includes('complete') || key.includes('home')) style = 'celebration';
-    if (key.includes('try_again') || key.includes('hearts')) style = 'encouragement';
-    tasks.push({ key, text, filename: `${key}.mp3`, style });
+    if (key.includes('try_again') || key.includes('hearts') || key.includes('wrong')) style = 'encouragement';
+    tasks.push({ key, text, filename: `${key}_${hash}.mp3`, style });
   });
 
-  // Practice questions narrations (10 worlds x 10 questions = 100 prompts + 100 hints)
   for (let worldId = 1; worldId <= 10; worldId++) {
     const questions = questionBank[worldId] || [];
     questions.forEach((q, idx) => {
       const qNum = idx + 1;
-      
       const promptKey = `w${worldId}_q${qNum}_prompt`;
       fullNarrationScript[promptKey] = q.prompt;
+      const pHash = crypto.createHash('md5').update(q.prompt).digest('hex').slice(0, 8);
+      const legacyPromptPath = `/assets/audio/${promptKey}.mp3`;
+      const canReuseLegacyPrompt =
+        existingMap[q.prompt] === legacyPromptPath &&
+        fs.existsSync(path.join(__dirname, '..', 'public', legacyPromptPath));
       tasks.push({
         key: promptKey,
         text: q.prompt,
-        filename: `${promptKey}.mp3`,
-        style: 'question'
+        filename: canReuseLegacyPrompt ? `${promptKey}.mp3` : `${promptKey}_${pHash}.mp3`,
+        style: 'question',
       });
 
       const hintKey = `w${worldId}_q${qNum}_hint`;
       fullNarrationScript[hintKey] = q.hint;
+      const hHash = crypto.createHash('md5').update(q.hint).digest('hex').slice(0, 8);
+      const legacyHintPath = `/assets/audio/${hintKey}.mp3`;
+      const canReuseLegacyHint =
+        existingMap[q.hint] === legacyHintPath &&
+        fs.existsSync(path.join(__dirname, '..', 'public', legacyHintPath));
       tasks.push({
         key: hintKey,
         text: q.hint,
-        filename: `${hintKey}.mp3`,
-        style: 'statement'
+        filename: canReuseLegacyHint ? `${hintKey}.mp3` : `${hintKey}_${hHash}.mp3`,
+        style: 'statement',
       });
     });
   }
 
-  console.log(` Total audio files to process: ${tasks.length}`);
-
   let successCount = 0;
-  let skipCount = 0;
+  let cachedCount = 0;
   let failCount = 0;
 
-  for (let i = 0; i < tasks.length; i++) {
-    const task = tasks[i];
-    const outputDir = path.join(__dirname, '../public/assets/audio');
-    const targetFile = path.join(outputDir, task.filename);
-
+  for (const task of tasks) {
+    const targetFile = path.join(__dirname, '../public/assets/audio', task.filename);
     if (fs.existsSync(targetFile) && fs.statSync(targetFile).size > 1000) {
-      const audioUrl = `/assets/audio/${task.filename}`;
-      audioMapData[task.text] = audioUrl;
-      audioMapData[`key:${task.key}`] = audioUrl;
-      skipCount++;
+      const url = `/assets/audio/${task.filename}`;
+      audioMapData[task.text] = url;
+      audioMapData[`key:${task.key}`] = url;
+      cachedCount++;
       continue;
     }
 
-    console.log(`[${i + 1}/${tasks.length}] Generating ${task.filename}...`);
-    try {
-      const audioUrl = await generateAudio(task.text, task.filename, task.style);
-      audioMapData[task.text] = audioUrl;
-      audioMapData[`key:${task.key}`] = audioUrl;
+    const url = await generateAudio(task.text, task.filename, task.style);
+    if (url) {
+      audioMapData[task.text] = url;
+      audioMapData[`key:${task.key}`] = url;
       successCount++;
-    } catch (e) {
-      console.error(` Failed [${task.filename}]: ${e.message}`);
+    } else {
       failCount++;
     }
-
-    // Rate-limit throttle: 200ms
-    await new Promise((res) => setTimeout(res, 200));
+    await new Promise((r) => setTimeout(r, 150));
   }
 
-  // Update narrationScript in src/data/narration.js
   const narrationFilePath = path.join(__dirname, '../src/data/narration.js');
-  const narrationCode = `// Auto-generated Narration Script Dictionary\nexport const narrationScript = ${JSON.stringify(fullNarrationScript, null, 2)};\nexport default narrationScript;\n`;
-  fs.writeFileSync(narrationFilePath, narrationCode, 'utf-8');
-  console.log(` Updated src/data/narration.js with ${Object.keys(fullNarrationScript).length} entries.`);
+  fs.writeFileSync(
+    narrationFilePath,
+    `// Auto-generated Alice Narration Script Dictionary\nexport const narrationScript = ${JSON.stringify(fullNarrationScript, null, 2)};\nexport default narrationScript;\n`,
+    'utf-8'
+  );
 
-  // Save Audio Map to src/utils/audioMap.js
-  const mapFilePath = path.join(__dirname, '../src/utils/audioMap.js');
-  const mapCode = `// Auto-generated Audio Asset Map\nexport const audioMap = ${JSON.stringify(audioMapData, null, 2)};\nexport default audioMap;\n`;
-  fs.writeFileSync(mapFilePath, mapCode, 'utf-8');
-  console.log(` Updated src/utils/audioMap.js with ${Object.keys(audioMapData).length} mapped keys.`);
+  fs.writeFileSync(
+    mapFilePath,
+    `// Auto-generated Alice Audio Asset Map\nexport const audioMap = ${JSON.stringify(audioMapData, null, 2)};\nexport default audioMap;\n`,
+    'utf-8'
+  );
 
-  console.log(`\n Audio Generation Finished! Success: ${successCount}, Skipped (Already existed): ${skipCount}, Failed: ${failCount}, Total: ${tasks.length}`);
+  console.log(`Done! Generated: ${successCount}, Cached: ${cachedCount}, Failed: ${failCount}, Total: ${tasks.length}`);
 }
 
 run();

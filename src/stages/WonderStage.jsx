@@ -1,75 +1,143 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import useAppStore from '../store/useAppStore';
-import RoundingRig from '../components/RoundingRig';
+import { FloatingSymbols } from '../components/FloatingSymbols';
 import { narrationScript } from '../data/narration';
 import soundEngine from '../utils/audio';
-import { Sparkles } from 'lucide-react';
+
+const GROCERY_ITEMS = [
+  { name: 'Granola Box', exact: 4.89, rounded: 5, icon: '🥣' },
+  { name: 'Olive Oil', exact: 11.25, rounded: 11, icon: '🫒' },
+  { name: 'Berry Pack', exact: 7.95, rounded: 8, icon: '🫐' },
+  { name: 'Pasta & Sauce', exact: 14.1, rounded: 14, icon: '🍝' },
+];
 
 export const WonderStage = () => {
-  const { setStage } = useAppStore();
+  const { setStage, audioEnabled } = useAppStore();
+  const [selectedChoice, setSelectedChoice] = useState(null);
 
   useEffect(() => {
-    soundEngine.playText(narrationScript.wonder_prompt);
+    if (audioEnabled) {
+      soundEngine.playText(narrationScript.wonder_prompt);
+    }
     return () => soundEngine.stop();
-  }, []);
+  }, [audioEnabled]);
+
+  const handleSelectChoice = (choice) => {
+    soundEngine.playClickSound();
+    setSelectedChoice(choice);
+    if (audioEnabled) {
+      if (choice === 'rule') {
+        soundEngine.playCorrectChime();
+        soundEngine.playText(narrationScript.wonder_rule_right);
+      } else {
+        soundEngine.playText(narrationScript.wonder_guess_wrong);
+      }
+    }
+  };
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-between p-3 md:p-5 cosmic-bg overflow-hidden select-none">
-      {/* Centered Main Wrapper */}
-      <div className="relative z-10 flex flex-col items-center text-center max-w-4xl w-full my-auto space-y-3 md:space-y-4">
-        
-        {/* 1. Mascot Speech Header */}
-        <div className="flex items-center gap-3 justify-center">
-          <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-[#130E26] border-2 border-amber-400 flex items-center justify-center text-2xl md:text-3xl shadow-[0_0_15px_rgba(255,184,0,0.4)] shrink-0">
+    <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-2 sm:p-4 relative overflow-hidden select-none z-10">
+      <FloatingSymbols />
+
+      <div className="w-full max-w-3xl glass-card flex flex-col items-center text-center fade-in-up z-20 my-auto py-3 sm:py-4 px-4 sm:px-6 border-2 border-purple-400/40 rounded-3xl shadow-2xl bg-[#160b38]/95 max-h-[calc(100dvh-var(--header-h,56px)-12px)] overflow-y-auto overflow-x-hidden justify-between">
+        {/* Glowing Phase Band */}
+        <div className="phase-band phase-band--wonder w-24 h-1.5 bg-purple-400 rounded-full mb-1 shadow-[0_0_16px_rgba(192,132,252,0.8)] shrink-0" />
+
+        <div className="flex items-center gap-2 mb-1 shrink-0">
+          <span className="text-xl sm:text-2xl">🔍</span>
+          <span className="text-purple-300 font-display font-extrabold text-xs sm:text-sm tracking-wider uppercase">
+            Phase 1: Wonder &amp; Curiosity
+          </span>
+        </div>
+
+        <h2 className="font-display font-black text-xl sm:text-2xl md:text-3xl text-purple-100 mb-2 max-w-2xl shrink-0">
+          Can Any Guess Be an Estimate — Or Do Rules Catch Mistakes?
+        </h2>
+
+        {/* Real-World Grocery Checkout Hook Box */}
+        <div className="w-full bg-[#1e143c]/90 border border-purple-400/30 rounded-2xl p-3 mb-2 flex flex-col items-center shadow-xl shrink-0 gap-2.5">
+          {/* 4 Grocery Items Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
+            {GROCERY_ITEMS.map((item) => (
+              <div
+                key={item.name}
+                className="bg-[#110828] border border-purple-400/25 rounded-xl p-2 flex flex-col items-center"
+              >
+                <span className="text-2xl">{item.icon}</span>
+                <span className="text-xs font-extrabold text-white mt-0.5">{item.name}</span>
+                <span className="text-xs font-mono font-black text-cyan-300">${item.exact.toFixed(2)}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="w-full bg-rose-950/50 border border-rose-400/40 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black text-rose-200 flex items-center justify-center gap-2">
+            <span>🧾</span>
+            <span>The checkout screen flashes <strong className="text-amber-300 font-mono">$92.19</strong>! Maya says: "Any random guess like $85 works for an estimate!"</span>
+          </div>
+
+          {/* Interactive Test Buttons */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+            <button
+              onClick={() => handleSelectChoice('guess')}
+              className={`p-2.5 rounded-xl border-2 text-left text-xs transition cursor-pointer ${
+                selectedChoice === 'guess'
+                  ? 'bg-rose-950/80 border-rose-400 text-rose-100 ring-2 ring-rose-400/50'
+                  : 'bg-white/5 hover:bg-white/10 border-white/15 text-slate-200'
+              }`}
+            >
+              <span className="font-display font-black text-rose-300 block">Maya's Random Guess: ≈ $85</span>
+              <span className="text-[11px] text-slate-300 font-bold">
+                {selectedChoice === 'guess'
+                  ? '✗ Oops! A wild guess agrees with $92.19 and misses the double-scan error!'
+                  : 'Click to test Maya’s idea (no rounding rule)'}
+              </span>
+            </button>
+
+            <button
+              onClick={() => handleSelectChoice('rule')}
+              className={`p-2.5 rounded-xl border-2 text-left text-xs transition cursor-pointer ${
+                selectedChoice === 'rule'
+                  ? 'bg-emerald-950/80 border-emerald-400 text-emerald-100 ring-2 ring-emerald-400/50'
+                  : 'bg-white/5 hover:bg-white/10 border-white/15 text-slate-200'
+              }`}
+            >
+              <span className="font-display font-black text-emerald-300 block">Rounding Rule: $5 + $11 + $8 + $14 = $38</span>
+              <span className="text-[11px] text-slate-300 font-bold">
+                {selectedChoice === 'rule'
+                  ? '✓ Caught it! $92.19 is way above ~$38 — the cashier scanned an item extra!'
+                  : 'Click to test rounding each price to the nearest $1'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mascot Thinking Bubble (Click to replay Alice narration) */}
+        <div className="flex items-center gap-2.5 bg-[#14082c]/90 border border-purple-500/40 rounded-2xl px-3.5 py-2 mb-2.5 shrink-0 max-w-2xl shadow-md">
+          <button
+            onClick={() => {
+              soundEngine.playClickSound();
+              soundEngine.playText(narrationScript.wonder_prompt);
+            }}
+            title="Replay Alice narration"
+            className="w-9 h-9 rounded-xl bg-purple-500/30 border border-purple-400/50 text-purple-200 flex items-center justify-center font-bold text-lg shrink-0 cursor-pointer hover:scale-105 transition"
+          >
             🤖
-          </div>
-
-          <div className="relative bg-white text-slate-900 rounded-full px-6 py-2 shadow-xl border border-slate-100 flex items-center justify-center">
-            <div className="absolute -left-2 top-1/2 -translate-y-1/2 w-0 h-0 border-t-6 border-t-transparent border-r-8 border-r-white border-b-6 border-b-transparent" />
-            <p className="text-base md:text-lg font-black text-slate-900">
-              Hmm... I wonder... 🤔
-            </p>
-          </div>
-        </div>
-
-        {/* 2. Interactive Simulator Card */}
-        <div className="w-full max-w-md bg-[#130E26]/90 border-2 border-purple-900/70 rounded-3xl p-3 shadow-2xl flex flex-col items-center justify-center relative space-y-1 shrink-0">
-          <div className="w-full text-left flex items-center gap-1.5 text-xs font-black tracking-widest text-amber-400 uppercase">
-            <span className="w-2.5 h-2.5 rounded-sm bg-amber-400" />
-            <span>ROUNDING RIG (LIVE ESTIMATE)</span>
-          </div>
-
-          <div className="w-full flex items-center justify-center py-1">
-            <RoundingRig skin="default" initialItemCount={3} editable={true} compact={true} />
-          </div>
-        </div>
-
-        {/* 3. On-Screen Text Narration (100% Word-for-Word Matched to Audio) */}
-        <div className="bg-[#130E26]/80 border border-purple-800/80 rounded-2xl p-4 md:p-5 max-w-3xl shadow-xl space-y-2 text-center">
-          <p className="text-base md:text-lg lg:text-xl font-extrabold text-slate-100 leading-relaxed">
-            Robo estimates a shopping bill by rounding each price to the nearest dollar. Maya says: <span className="text-amber-300 font-black">"An estimate can be any number that feels close enough — it doesn't have to follow any rounding rule, so any guess works."</span> Is that actually true?
-          </p>
-          
-          <p className="text-sm md:text-base font-extrabold text-purple-200 italic">
-            What if the exact answer came out way higher than your estimate? What would that tell you?
+          </button>
+          <p className="text-slate-100 text-xs sm:text-sm font-bold text-left leading-snug">
+            "A good estimate always follows rounding rules so it stays close to the true answer — and immediately spots mistakes!"
           </p>
         </div>
 
-        {/* 4. Golden Rule Pill Box */}
-        <div className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full border-2 border-amber-400/80 bg-amber-950/40 text-amber-300 font-black text-sm md:text-base text-center shadow-[0_0_20px_rgba(255,184,0,0.35)]">
-          <Sparkles className="w-5 h-5 text-amber-400 shrink-0" />
-          <span>A good estimate always follows the rounding rules, so it stays close to the exact answer!</span>
-          <Sparkles className="w-5 h-5 text-amber-400 shrink-0" />
-        </div>
-
-        {/* 5. Primary Gold CTA Button */}
         <button
-          onClick={() => setStage('story')}
-          className="w-full max-w-sm bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 font-black text-lg md:text-xl py-3.5 rounded-full shadow-[0_0_25px_rgba(255,184,0,0.7)] hover:scale-105 transition-transform flex items-center justify-center gap-2 cursor-pointer"
+          onClick={() => {
+            soundEngine.playClickSound();
+            setStage('story');
+          }}
+          className="btn-gold text-xs sm:text-sm md:text-base font-black px-8 py-2.5 rounded-full flex items-center gap-2 cursor-pointer shadow-lg hover:scale-105 transition shrink-0"
         >
-          <span>I have a guess! 🔍 Let's Find Out!</span>
+          <span>Discover the 3-Section Toolkit</span>
+          <span>→</span>
         </button>
-
       </div>
     </div>
   );
